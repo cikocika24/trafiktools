@@ -95,6 +95,14 @@
       font-size: 14px;
       text-align: center;
     }
+    label.proxy-toggle {
+      font-size: 12.5px;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
     button {
       padding: 8px 14px;
       border: none;
@@ -185,6 +193,10 @@
       <input id="intervalInput" type="number" min="3" max="86400" value="30" />
       <span>dtk</span>
     </div>
+    <label class="proxy-toggle" title="Coba muat lewat proxy publik (terbatas)">
+      <input type="checkbox" id="useProxy" />
+      Proxy (terbatas)
+    </label>
     <button type="submit" class="btn-load">Muat</button>
     <button type="button" class="btn-pause" id="pauseBtn">Jeda</button>
     <span class="status" id="statusText">Menunggu URL</span>
@@ -242,6 +254,7 @@
     const form = document.getElementById("controlForm");
     const urlInput = document.getElementById("urlInput");
     const intervalInput = document.getElementById("intervalInput");
+    const useProxyEl = document.getElementById("useProxy");
     const pauseBtn = document.getElementById("pauseBtn");
     const statusText = document.getElementById("statusText");
     const frame = document.getElementById("viewerFrame");
@@ -253,12 +266,35 @@
     let isPaused = false;
     let timerId = null;
 
-    function loadFrame(isRefresh = false) {
+    async function loadFrame(isRefresh = false) {
       if (!currentUrl) return;
       emptyState.style.display = "none";
       frame.style.display = "block";
+
       const sep = currentUrl.includes("?") ? "&" : "?";
-      frame.src = `${currentUrl}${sep}_t=${Date.now()}`;
+      const cacheBusted = `${currentUrl}${sep}_t=${Date.now()}`;
+
+      if (useProxyEl && useProxyEl.checked) {
+        statusText.textContent = "Mengambil via proxy...";
+        try {
+          const proxyUrl = "https://api.allorigins.win/raw?url=" + encodeURIComponent(cacheBusted);
+          const res = await fetch(proxyUrl);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const html = await res.text();
+          const baseTag = `<base href="${currentUrl}">`;
+          const docHtml = /<head[^>]*>/i.test(html)
+            ? html.replace(/<head([^>]*)>/i, `<head$1>${baseTag}`)
+            : baseTag + html;
+          frame.srcdoc = docHtml;
+        } catch (err) {
+          frame.removeAttribute("srcdoc");
+          frame.src = cacheBusted;
+        }
+      } else {
+        frame.removeAttribute("srcdoc");
+        frame.src = cacheBusted;
+      }
+
       remaining = intervalSec;
       statusText.textContent = isRefresh
         ? `Diperbarui • ${remaining} dtk`
