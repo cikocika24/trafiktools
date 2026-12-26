@@ -99,6 +99,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
     }
     .schedule-tag {
       font-size: 11px;
@@ -215,7 +216,7 @@
   </header>
 
   <div class="global-bar">
-    <span>Mode <strong>3 Halaman / Panel</strong> • Jadwal jeda otomatis: P1 (10m→2m), P2 (15m→3m), P3 (22m→5m)</span>
+    <span>Mode <strong>3 Halaman / Panel</strong> • Refresh: P1 (21d), P2 (26d), P3 (31d) • Jeda Auto: P1 (10m→2m), P2 (15m→3m), P3 (22m→5m)</span>
     <div class="global-actions">
       <button type="button" class="btn-load" id="loadAllBtn">Muat Semua</button>
       <button type="button" class="btn-soft" id="pauseAllBtn">Jeda / Lanjut Semua</button>
@@ -256,10 +257,12 @@
       src: "https://czernik.org/22/4d9ba4f4187f0effc55e445e104cbb52"
     });
 
+    const DEFAULT_URL = "https://full-measure.org/4/a3d0c63f3dabbdab2e0f4ad85562f844";
+
     const PANEL_SCHEDULES = [
-      { id: 1, runSec: 10 * 60, breakSec: 2 * 60, label: "Jalan 10m • Jeda 2m" },
-      { id: 2, runSec: 15 * 60, breakSec: 3 * 60, label: "Jalan 15m • Jeda 3m" },
-      { id: 3, runSec: 22 * 60, breakSec: 5 * 60, label: "Jalan 22m • Jeda 5m" }
+      { id: 1, defaultRefreshSec: 21, runSec: 10 * 60, breakSec: 2 * 60, label: "Refresh 21d • Jalan 10m / Jeda 2m" },
+      { id: 2, defaultRefreshSec: 26, runSec: 15 * 60, breakSec: 3 * 60, label: "Refresh 26d • Jalan 15m / Jeda 3m" },
+      { id: 3, defaultRefreshSec: 31, runSec: 22 * 60, breakSec: 5 * 60, label: "Refresh 31d • Jalan 22m / Jeda 5m" }
     ];
 
     function formatDuration(sec) {
@@ -278,13 +281,13 @@
       section.innerHTML = `
         <div class="panel-head">
           <span>Halaman #${i} <span class="schedule-tag">${cfg.label}</span></span>
-          <span class="status" id="status-${i}">Menunggu URL</span>
+          <span class="status" id="status-${i}">Menunggu Muat</span>
         </div>
         <form class="toolbar" id="form-${i}">
-          <input id="url-${i}" class="url-input" type="url" placeholder="https://example.com" required />
+          <input id="url-${i}" class="url-input" type="url" value="${DEFAULT_URL}" placeholder="https://example.com" required />
           <div class="interval-box">
             <span>Int</span>
-            <input id="interval-${i}" type="number" min="3" max="86400" value="30" />
+            <input id="interval-${i}" type="number" min="3" max="86400" value="${cfg.defaultRefreshSec}" />
             <span>d</span>
           </div>
           <label class="proxy-toggle">
@@ -300,7 +303,7 @@
         <div class="viewer-wrap">
           <div class="empty-state" id="empty-${i}">
             <h3>Siap Memuat Halaman #${i}</h3>
-            <p>Masukkan URL lalu klik <strong>Muat</strong> (${cfg.label}).</p>
+            <p>URL &amp; interval default (${cfg.defaultRefreshSec} detik) sudah terisi. Klik <strong>Muat</strong> atau <strong>Muat Semua</strong>.</p>
           </div>
           <iframe class="viewer" id="frame-${i}" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
         </div>
@@ -312,7 +315,7 @@
         runSec: cfg.runSec,
         breakSec: cfg.breakSec,
         currentUrl: "",
-        intervalSec: 30,
+        intervalSec: cfg.defaultRefreshSec,
         remaining: 0,
         runLeft: cfg.runSec,
         breakLeft: 0,
@@ -336,7 +339,7 @@
         } else if (state.isOnBreak) {
           state.statusText.textContent = `Jeda Auto • ${formatDuration(state.breakLeft)}`;
         } else {
-          state.statusText.textContent = `${prefix} • ${state.remaining}d | Sisa ${formatDuration(state.runLeft)}`;
+          state.statusText.textContent = `${prefix} • ${state.remaining}d | Jalan ${formatDuration(state.runLeft)}`;
         }
       }
 
@@ -412,7 +415,7 @@
         const val = state.urlInput.value.trim();
         if (!/^https?:\/\//i.test(val)) return;
         state.currentUrl = val;
-        state.intervalSec = Math.max(3, parseInt(state.intervalInput.value, 10) || 30);
+        state.intervalSec = Math.max(3, parseInt(state.intervalInput.value, 10) || cfg.defaultRefreshSec);
         state.runLeft = state.runSec;
         state.breakLeft = 0;
         state.isOnBreak = false;
