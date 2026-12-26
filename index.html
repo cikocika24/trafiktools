@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Tools Trafik Ads — Auto Refresh Viewer</title>
+  <title>Tools Trafik Ads — 3 Panel Auto Refresh Viewer</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -11,9 +11,9 @@
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: #f4f6f9;
       color: #1f2937;
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
-      height: 100vh;
     }
     .brand-bar {
       display: flex;
@@ -31,7 +31,6 @@
       color: #0f172a;
       font-weight: 700;
       font-size: 17px;
-      letter-spacing: -0.01em;
     }
     .brand-badge {
       width: 32px;
@@ -42,7 +41,6 @@
       align-items: center;
       justify-content: center;
       color: #ffffff;
-      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
     }
     .ad-bar {
       display: flex;
@@ -54,86 +52,119 @@
     }
     .ad-header { border-bottom: 1px solid #e5e7eb; min-height: 102px; }
     .ad-footer { border-top: 1px solid #e5e7eb; min-height: 62px; }
-    .ad-frame {
-      border: 0;
-      display: block;
-      max-width: 100%;
+    .ad-frame { border: 0; display: block; max-width: 100%; }
+    @media (max-width: 768px) { .ad-header { display: none; } }
+
+    .global-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      background: #eef2ff;
+      border-bottom: 1px solid #dbeafe;
+      flex-wrap: wrap;
+      font-size: 13px;
     }
-    @media (max-width: 768px) {
-      .ad-header { display: none; }
+    .global-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(320px, 1fr));
+      gap: 12px;
+      padding: 12px;
+      flex: 1;
+    }
+    @media (max-width: 1100px) {
+      .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 540px;
+    }
+    .panel-head {
+      padding: 8px 10px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e5e7eb;
+      font-weight: 700;
+      font-size: 13px;
+      color: #0f172a;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
     .toolbar {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       align-items: center;
-      padding: 10px 14px;
-      background: #ffffff;
+      padding: 8px 10px;
       border-bottom: 1px solid #e5e7eb;
       flex-wrap: wrap;
     }
     .url-input {
-      flex: 1 1 320px;
-      padding: 8px 12px;
+      flex: 1 1 180px;
+      padding: 7px 10px;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
-      font-size: 14px;
+      font-size: 13px;
     }
     .interval-box {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
-      padding: 4px 8px;
+      padding: 3px 6px;
+      font-size: 12px;
       background: #fff;
-      font-size: 13px;
     }
     .interval-box input {
-      width: 56px;
+      width: 48px;
       border: none;
       outline: none;
-      font-size: 14px;
       text-align: center;
+      font-size: 13px;
     }
     label.proxy-toggle {
-      font-size: 12.5px;
+      font-size: 12px;
       color: #334155;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 4px;
       cursor: pointer;
     }
     button {
-      padding: 8px 14px;
+      padding: 7px 11px;
       border: none;
       border-radius: 6px;
-      font-size: 14px;
+      font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
     }
     .btn-load { background: #2563eb; color: #fff; }
     .btn-pause { background: #334155; color: #fff; }
-    .status {
-      font-size: 13px;
-      color: #475569;
-      white-space: nowrap;
-      margin-left: 4px;
-    }
+    .btn-soft { background: #e2e8f0; color: #0f172a; }
+    .status { font-size: 12px; color: #475569; }
     .notice {
       background: #fef9e7;
       color: #5c4b1b;
       border-bottom: 1px solid #f3e5ab;
-      padding: 8px 14px;
-      font-size: 12.5px;
-      line-height: 1.4;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      line-height: 1.35;
     }
     .viewer-wrap {
       position: relative;
       flex: 1;
-      min-height: 0;
       background: #f8fafc;
     }
-    #viewerFrame {
+    iframe.viewer {
       width: 100%;
       height: 100%;
       border: 0;
@@ -148,19 +179,11 @@
       align-items: center;
       justify-content: center;
       text-align: center;
-      padding: 24px;
+      padding: 18px;
       color: #475569;
     }
-    .empty-state h2 {
-      margin: 0 0 8px;
-      font-size: 18px;
-      color: #0f172a;
-    }
-    .empty-state p {
-      margin: 0;
-      font-size: 14px;
-      max-width: 520px;
-    }
+    .empty-state h3 { margin: 0 0 6px; font-size: 15px; color: #0f172a; }
+    .empty-state p { margin: 0; font-size: 12.5px; max-width: 320px; }
   </style>
 </head>
 <body>
@@ -180,44 +203,15 @@
     <iframe id="adTop" class="ad-frame" width="728" height="90" scrolling="no"></iframe>
   </header>
 
-  <form class="toolbar" id="controlForm">
-    <input
-      id="urlInput"
-      class="url-input"
-      type="url"
-      placeholder="https://example.com"
-      required
-    />
-    <div class="interval-box">
-      <span>Interval</span>
-      <input id="intervalInput" type="number" min="3" max="86400" value="30" />
-      <span>dtk</span>
+  <div class="global-bar">
+    <span>Mode <strong>3 Halaman / Panel</strong> (tiap panel punya URL, interval, dan proxy sendiri)</span>
+    <div class="global-actions">
+      <button type="button" class="btn-load" id="loadAllBtn">Muat Semua</button>
+      <button type="button" class="btn-soft" id="pauseAllBtn">Jeda / Lanjut Semua</button>
     </div>
-    <label class="proxy-toggle" title="Coba muat lewat proxy publik (terbatas)">
-      <input type="checkbox" id="useProxy" />
-      Proxy (terbatas)
-    </label>
-    <button type="submit" class="btn-load">Muat</button>
-    <button type="button" class="btn-pause" id="pauseBtn">Jeda</button>
-    <span class="status" id="statusText">Menunggu URL</span>
-  </form>
-
-  <div class="notice">
-    Catatan: Jika area di bawah kosong atau diblokir, artinya situs tujuan melarang penayangan di dalam iframe
-    (kebijakan X-Frame-Options/CSP). Demi keamanan browser (Same-Origin Policy), halaman ini tidak melakukan
-    klik otomatis di dalam situs eksternal.
   </div>
 
-  <div class="viewer-wrap">
-    <div class="empty-state" id="emptyState">
-      <h2>Siap Memuat Halaman</h2>
-      <p>
-        Masukkan alamat URL (http:// atau https://) di bilah atas lalu klik <strong>Muat</strong>.
-        Halaman akan diperbarui otomatis sesuai interval yang Anda tentukan.
-      </p>
-    </div>
-    <iframe id="viewerFrame" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
-  </div>
+  <main class="grid-3" id="panelsGrid"></main>
 
   <footer class="ad-bar ad-footer" aria-label="Iklan Bawah">
     <iframe id="adBottom" class="ad-frame" width="320" height="50" scrolling="no"></iframe>
@@ -251,91 +245,152 @@
       src: "https://czernik.org/22/4d9ba4f4187f0effc55e445e104cbb52"
     });
 
-    const form = document.getElementById("controlForm");
-    const urlInput = document.getElementById("urlInput");
-    const intervalInput = document.getElementById("intervalInput");
-    const useProxyEl = document.getElementById("useProxy");
-    const pauseBtn = document.getElementById("pauseBtn");
-    const statusText = document.getElementById("statusText");
-    const frame = document.getElementById("viewerFrame");
-    const emptyState = document.getElementById("emptyState");
+    const grid = document.getElementById("panelsGrid");
+    const panels = [];
 
-    let currentUrl = "";
-    let intervalSec = 30;
-    let remaining = 0;
-    let isPaused = false;
-    let timerId = null;
+    for (let i = 1; i <= 3; i++) {
+      const section = document.createElement("section");
+      section.className = "panel";
+      section.innerHTML = `
+        <div class="panel-head">
+          <span>Halaman #${i}</span>
+          <span class="status" id="status-${i}">Menunggu URL</span>
+        </div>
+        <form class="toolbar" id="form-${i}">
+          <input id="url-${i}" class="url-input" type="url" placeholder="https://example.com" required />
+          <div class="interval-box">
+            <span>Int</span>
+            <input id="interval-${i}" type="number" min="3" max="86400" value="30" />
+            <span>d</span>
+          </div>
+          <label class="proxy-toggle">
+            <input type="checkbox" id="proxy-${i}" />
+            Proxy
+          </label>
+          <button type="submit" class="btn-load">Muat</button>
+          <button type="button" class="btn-pause" id="pause-${i}">Jeda</button>
+        </form>
+        <div class="notice">
+          Jika kosong/diblokir, situs memblokir iframe (X-Frame-Options/CSP). Proxy publik terbatas.
+        </div>
+        <div class="viewer-wrap">
+          <div class="empty-state" id="empty-${i}">
+            <h3>Siap Memuat Halaman #${i}</h3>
+            <p>Masukkan URL lalu klik <strong>Muat</strong> untuk auto-refresh.</p>
+          </div>
+          <iframe class="viewer" id="frame-${i}" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+        </div>
+      `;
+      grid.appendChild(section);
 
-    async function loadFrame(isRefresh = false) {
-      if (!currentUrl) return;
-      emptyState.style.display = "none";
-      frame.style.display = "block";
+      const state = {
+        id: i,
+        currentUrl: "",
+        intervalSec: 30,
+        remaining: 0,
+        isPaused: false,
+        timerId: null,
+        form: section.querySelector(`#form-${i}`),
+        urlInput: section.querySelector(`#url-${i}`),
+        intervalInput: section.querySelector(`#interval-${i}`),
+        proxyEl: section.querySelector(`#proxy-${i}`),
+        pauseBtn: section.querySelector(`#pause-${i}`),
+        statusText: section.querySelector(`#status-${i}`),
+        emptyState: section.querySelector(`#empty-${i}`),
+        frame: section.querySelector(`#frame-${i}`)
+      };
 
-      const sep = currentUrl.includes("?") ? "&" : "?";
-      const cacheBusted = `${currentUrl}${sep}_t=${Date.now()}`;
+      async function loadFrame(isRefresh = false) {
+        if (!state.currentUrl) return;
+        state.emptyState.style.display = "none";
+        state.frame.style.display = "block";
 
-      if (useProxyEl && useProxyEl.checked) {
-        statusText.textContent = "Mengambil via proxy...";
-        try {
-          const proxyUrl = "https://api.allorigins.win/raw?url=" + encodeURIComponent(cacheBusted);
-          const res = await fetch(proxyUrl);
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          const html = await res.text();
-          const baseTag = `<base href="${currentUrl}">`;
-          const docHtml = /<head[^>]*>/i.test(html)
-            ? html.replace(/<head([^>]*)>/i, `<head$1>${baseTag}`)
-            : baseTag + html;
-          frame.srcdoc = docHtml;
-        } catch (err) {
-          frame.removeAttribute("srcdoc");
-          frame.src = cacheBusted;
-        }
-      } else {
-        frame.removeAttribute("srcdoc");
-        frame.src = cacheBusted;
-      }
+        const sep = state.currentUrl.includes("?") ? "&" : "?";
+        const cacheBusted = `${state.currentUrl}${sep}_t=${Date.now()}`;
 
-      remaining = intervalSec;
-      statusText.textContent = isRefresh
-        ? `Diperbarui • ${remaining} dtk`
-        : `Memuat • ${remaining} dtk`;
-    }
-
-    function startTicker() {
-      clearInterval(timerId);
-      timerId = setInterval(() => {
-        if (!currentUrl || isPaused) return;
-        remaining -= 1;
-        if (remaining <= 0) {
-          loadFrame(true);
+        if (state.proxyEl.checked) {
+          state.statusText.textContent = "Proxy...";
+          try {
+            const proxyUrl = "https://api.allorigins.win/raw?url=" + encodeURIComponent(cacheBusted);
+            const res = await fetch(proxyUrl);
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            const html = await res.text();
+            const baseTag = `<base href="${state.currentUrl}">`;
+            state.frame.srcdoc = /<head[^>]*>/i.test(html)
+              ? html.replace(/<head([^>]*)>/i, `<head$1>${baseTag}`)
+              : baseTag + html;
+          } catch {
+            state.frame.removeAttribute("srcdoc");
+            state.frame.src = cacheBusted;
+          }
         } else {
-          statusText.textContent = `Aktif • ${remaining} dtk`;
+          state.frame.removeAttribute("srcdoc");
+          state.frame.src = cacheBusted;
         }
-      }, 1000);
+
+        state.remaining = state.intervalSec;
+        state.statusText.textContent = isRefresh
+          ? `Refresh • ${state.remaining}d`
+          : `Aktif • ${state.remaining}d`;
+      }
+
+      function startTicker() {
+        clearInterval(state.timerId);
+        state.timerId = setInterval(() => {
+          if (!state.currentUrl || state.isPaused) return;
+          state.remaining -= 1;
+          if (state.remaining <= 0) {
+            loadFrame(true);
+          } else {
+            state.statusText.textContent = `Aktif • ${state.remaining}d`;
+          }
+        }, 1000);
+      }
+
+      state.form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const val = state.urlInput.value.trim();
+        if (!/^https?:\/\//i.test(val)) return;
+        state.currentUrl = val;
+        state.intervalSec = Math.max(3, parseInt(state.intervalInput.value, 10) || 30);
+        state.isPaused = false;
+        state.pauseBtn.textContent = "Jeda";
+        loadFrame(false);
+        startTicker();
+      });
+
+      state.pauseBtn.addEventListener("click", () => {
+        if (!state.currentUrl) return;
+        state.isPaused = !state.isPaused;
+        state.pauseBtn.textContent = state.isPaused ? "Lanjut" : "Jeda";
+        state.statusText.textContent = state.isPaused
+          ? `Jeda (${state.remaining}d)`
+          : `Aktif • ${state.remaining}d`;
+      });
+
+      state.loadFrame = loadFrame;
+      panels.push(state);
     }
 
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const val = urlInput.value.trim();
-      if (!/^https?:\/\//i.test(val)) {
-        alert("Gunakan URL yang diawali http:// atau https://");
-        return;
-      }
-      currentUrl = val;
-      intervalSec = Math.max(3, parseInt(intervalInput.value, 10) || 30);
-      isPaused = false;
-      pauseBtn.textContent = "Jeda";
-      loadFrame(false);
-      startTicker();
+    document.getElementById("loadAllBtn").addEventListener("click", () => {
+      panels.forEach((p) => {
+        if (p.urlInput.value.trim()) {
+          p.form.requestSubmit();
+        }
+      });
     });
 
-    pauseBtn.addEventListener("click", () => {
-      if (!currentUrl) return;
-      isPaused = !isPaused;
-      pauseBtn.textContent = isPaused ? "Lanjut" : "Jeda";
-      statusText.textContent = isPaused
-        ? `Dijeda (${remaining} dtk)`
-        : `Aktif • ${remaining} dtk`;
+    let allPaused = false;
+    document.getElementById("pauseAllBtn").addEventListener("click", () => {
+      allPaused = !allPaused;
+      panels.forEach((p) => {
+        if (!p.currentUrl) return;
+        p.isPaused = allPaused;
+        p.pauseBtn.textContent = p.isPaused ? "Lanjut" : "Jeda";
+        p.statusText.textContent = p.isPaused
+          ? `Jeda (${p.remaining}d)`
+          : `Aktif • ${p.remaining}d`;
+      });
     });
   </script>
 </body>
