@@ -98,6 +98,16 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+    }
+    .schedule-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: #1d4ed8;
+      background: #dbeafe;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
     }
     .toolbar {
       display: flex;
@@ -150,7 +160,8 @@
     .btn-load { background: #2563eb; color: #fff; }
     .btn-pause { background: #334155; color: #fff; }
     .btn-soft { background: #e2e8f0; color: #0f172a; }
-    .status { font-size: 12px; color: #475569; }
+    .status { font-size: 12px; color: #475569; white-space: nowrap; }
+    .status.break-mode { color: #b45309; font-weight: 700; }
     .notice {
       background: #fef9e7;
       color: #5c4b1b;
@@ -204,7 +215,7 @@
   </header>
 
   <div class="global-bar">
-    <span>Mode <strong>3 Halaman / Panel</strong> (tiap panel punya URL, interval, dan proxy sendiri)</span>
+    <span>Mode <strong>3 Halaman / Panel</strong> • Jadwal jeda otomatis: P1 (10m→2m), P2 (15m→3m), P3 (22m→5m)</span>
     <div class="global-actions">
       <button type="button" class="btn-load" id="loadAllBtn">Muat Semua</button>
       <button type="button" class="btn-soft" id="pauseAllBtn">Jeda / Lanjut Semua</button>
@@ -245,15 +256,28 @@
       src: "https://czernik.org/22/4d9ba4f4187f0effc55e445e104cbb52"
     });
 
+    const PANEL_SCHEDULES = [
+      { id: 1, runSec: 10 * 60, breakSec: 2 * 60, label: "Jalan 10m • Jeda 2m" },
+      { id: 2, runSec: 15 * 60, breakSec: 3 * 60, label: "Jalan 15m • Jeda 3m" },
+      { id: 3, runSec: 22 * 60, breakSec: 5 * 60, label: "Jalan 22m • Jeda 5m" }
+    ];
+
+    function formatDuration(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}m ${String(s).padStart(2, "0")}s`;
+    }
+
     const grid = document.getElementById("panelsGrid");
     const panels = [];
 
-    for (let i = 1; i <= 3; i++) {
+    for (const cfg of PANEL_SCHEDULES) {
+      const i = cfg.id;
       const section = document.createElement("section");
       section.className = "panel";
       section.innerHTML = `
         <div class="panel-head">
-          <span>Halaman #${i}</span>
+          <span>Halaman #${i} <span class="schedule-tag">${cfg.label}</span></span>
           <span class="status" id="status-${i}">Menunggu URL</span>
         </div>
         <form class="toolbar" id="form-${i}">
@@ -276,7 +300,7 @@
         <div class="viewer-wrap">
           <div class="empty-state" id="empty-${i}">
             <h3>Siap Memuat Halaman #${i}</h3>
-            <p>Masukkan URL lalu klik <strong>Muat</strong> untuk auto-refresh.</p>
+            <p>Masukkan URL lalu klik <strong>Muat</strong> (${cfg.label}).</p>
           </div>
           <iframe class="viewer" id="frame-${i}" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
         </div>
@@ -285,10 +309,15 @@
 
       const state = {
         id: i,
+        runSec: cfg.runSec,
+        breakSec: cfg.breakSec,
         currentUrl: "",
         intervalSec: 30,
         remaining: 0,
-        isPaused: false,
+        runLeft: cfg.runSec,
+        breakLeft: 0,
+        isOnBreak: false,
+        isManualPaused: false,
         timerId: null,
         form: section.querySelector(`#form-${i}`),
         urlInput: section.querySelector(`#url-${i}`),
@@ -300,6 +329,17 @@
         frame: section.querySelector(`#frame-${i}`)
       };
 
+      function renderStatus(prefix = "Aktif") {
+        state.statusText.classList.toggle("break-mode", state.isOnBreak);
+        if (state.isManualPaused) {
+          state.statusText.textContent = `Jeda Manual (${state.remaining}d)`;
+        } else if (state.isOnBreak) {
+          state.statusText.textContent = `Jeda Auto • ${formatDuration(state.breakLeft)}`;
+        } else {
+          state.statusText.textContent = `${prefix} • ${state.remaining}d | Sisa ${formatDuration(state.runLeft)}`;
+        }
+      }
+
       async function loadFrame(isRefresh = false) {
         if (!state.currentUrl) return;
         state.emptyState.style.display = "none";
@@ -309,6 +349,7 @@
         const cacheBusted = `${state.currentUrl}${sep}_t=${Date.now()}`;
 
         if (state.proxyEl.checked) {
+          state.statusText.classList.remove("break-mode");
           state.statusText.textContent = "Proxy...";
           try {
             const proxyUrl = "https://api.allorigins.win/raw?url=" + encodeURIComponent(cacheBusted);
@@ -329,20 +370,39 @@
         }
 
         state.remaining = state.intervalSec;
-        state.statusText.textContent = isRefresh
-          ? `Refresh • ${state.remaining}d`
-          : `Aktif • ${state.remaining}d`;
+        renderStatus(isRefresh ? "Refresh" : "Aktif");
       }
 
       function startTicker() {
         clearInterval(state.timerId);
         state.timerId = setInterval(() => {
-          if (!state.currentUrl || state.isPaused) return;
+          if (!state.currentUrl || state.isManualPaused) return;
+
+          if (state.isOnBreak) {
+            state.breakLeft -= 1;
+            if (state.breakLeft <= 0) {
+              state.isOnBreak = false;
+              state.runLeft = state.runSec;
+              loadFrame(true);
+            } else {
+              renderStatus();
+            }
+            return;
+          }
+
+          state.runLeft -= 1;
+          if (state.runLeft <= 0) {
+            state.isOnBreak = true;
+            state.breakLeft = state.breakSec;
+            renderStatus();
+            return;
+          }
+
           state.remaining -= 1;
           if (state.remaining <= 0) {
             loadFrame(true);
           } else {
-            state.statusText.textContent = `Aktif • ${state.remaining}d`;
+            renderStatus("Aktif");
           }
         }, 1000);
       }
@@ -353,7 +413,10 @@
         if (!/^https?:\/\//i.test(val)) return;
         state.currentUrl = val;
         state.intervalSec = Math.max(3, parseInt(state.intervalInput.value, 10) || 30);
-        state.isPaused = false;
+        state.runLeft = state.runSec;
+        state.breakLeft = 0;
+        state.isOnBreak = false;
+        state.isManualPaused = false;
         state.pauseBtn.textContent = "Jeda";
         loadFrame(false);
         startTicker();
@@ -361,14 +424,13 @@
 
       state.pauseBtn.addEventListener("click", () => {
         if (!state.currentUrl) return;
-        state.isPaused = !state.isPaused;
-        state.pauseBtn.textContent = state.isPaused ? "Lanjut" : "Jeda";
-        state.statusText.textContent = state.isPaused
-          ? `Jeda (${state.remaining}d)`
-          : `Aktif • ${state.remaining}d`;
+        state.isManualPaused = !state.isManualPaused;
+        state.pauseBtn.textContent = state.isManualPaused ? "Lanjut" : "Jeda";
+        renderStatus("Aktif");
       });
 
       state.loadFrame = loadFrame;
+      state.renderStatus = renderStatus;
       panels.push(state);
     }
 
@@ -385,11 +447,9 @@
       allPaused = !allPaused;
       panels.forEach((p) => {
         if (!p.currentUrl) return;
-        p.isPaused = allPaused;
-        p.pauseBtn.textContent = p.isPaused ? "Lanjut" : "Jeda";
-        p.statusText.textContent = p.isPaused
-          ? `Jeda (${p.remaining}d)`
-          : `Aktif • ${p.remaining}d`;
+        p.isManualPaused = allPaused;
+        p.pauseBtn.textContent = p.isManualPaused ? "Lanjut" : "Jeda";
+        p.renderStatus("Aktif");
       });
     });
   </script>
