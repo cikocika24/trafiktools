@@ -1,6 +1,9 @@
-﻿import json
+import ipaddress
+import json
 import os
+import socket
 from urllib.parse import urlparse
+
 import requests
 from flask import Flask, Response, render_template, request
 
@@ -12,10 +15,11 @@ PANEL_PROXIES = {
     "3": os.getenv("PROXY_PANEL_3", "").strip() or None,
 }
 
+# Pisahkan session per (panel, profile) agar cookie/state antar profil tidak tercampur
 PANEL_SESSIONS = {
-    "1": requests.Session(),
-    "2": requests.Session(),
-    "3": requests.Session(),
+    f"{panel_id}:{profile}": requests.Session()
+    for panel_id in ("1", "2", "3")
+    for profile in ("desktop-id", "mobile-sg", "tablet-us")
 }
 
 PROFILE_HEADERS = {
@@ -33,10 +37,54 @@ PROFILE_HEADERS = {
     },
 }
 
+HOP_BY_HOP_HEADERS = {
+    "connection",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailers",
+    "transfer-encoding",
+    "upgrade",
+    "content-encoding",
+    "content-length",
+    "x-frame-options",
+    "content-security-policy",
+    "content-security-policy-report-only",
+}
+
 
 def is_valid_http_url(raw_url: str) -> bool:
     parsed = urlparse(raw_url)
-    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+    return parsed.scheme in ("http", "https") and bool(parsed.hostname)
+
+
+def is_blocked_target_host(raw_url: str) -> bool:
+    parsed = urlparse(raw_url)
+    host = (parsed.hostname or "").strip().lower()
+    if not host or host in ("localhost", "localhost.localdomain"):
+        return True
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except socket.gaierror:
+        return False
+
+    for info in infos:
+        ip_str = info[4][0]
+        try:
+            ip_obj = ipaddress.ip_address(ip_str)
+            if (
+                ip_obj.is_private
+                or ip_obj.is_loopback
+                or ip_obj.is_link_local
+                or ip_obj.is_multicast
+                or ip_obj.is_reserved
+                or ip_obj.is_unspecified
+            ):
+                return True
+        except ValueError:
+            continue
+    return False
 
 
 def is_valid_proxy_url(raw_proxy: str) -> bool:
@@ -69,11 +117,16 @@ def proxy():
     profile = request.args.get("profile", "desktop-id").strip()
     proxy_mode = request.args.get("proxy_mode", "default").strip()
     manual_proxy = request.args.get("manual_proxy", "").strip()
+    cache_bust = request.args.get("cb", "").strip()
 
-    if panel_id not in PANEL_SESSIONS:
+    if panel_id not in ("1", "2", "3"):
         panel_id = "1"
+    if profile not in PROFILE_HEADERS:
+        profile = "desktop-id"
     if not is_valid_http_url(target):
         return Response("URL tidak valid.", status=400)
+    if is_blocked_target_host(target):
+        return Response("Host target diblokir (SSRF guard).", status=403)
 
     if proxy_mode == "direct":
         proxy_url = None
@@ -85,27 +138,60 @@ def proxy():
         proxy_url = PANEL_PROXIES.get(panel_id)
 
     proxies = {"http": proxy_url, "https": proxy_url} if proxy_url else None
-    headers = PROFILE_HEADERS.get(profile, PROFILE_HEADERS["desktop-id"])
+    headers = dict(PROFILE_HEADERS[profile])
+    if cache_bust:
+        headers["Cache-Control"] = "no-cache"
+        headers["Pragma"] = "no-cache"
+
+    sess = PANEL_SESSIONS[f"{panel_id}:{profile}"]
 
     try:
-        resp = PANEL_SESSIONS[panel_id].get(target, timeout=15, headers=headers, proxies=proxies)
+        resp = sess.get(
+            target,
+            timeout=15,
+            headers=headers,
+            proxies=proxies,
+            allow_redirects=True,
+        )
     except requests.RequestException as exc:
         return Response(f"Gagal ambil halaman: {exc}", status=502)
 
-    ctype = resp.headers.get("Content-Type", "text/html; charset=utf-8")
-    body = resp.content
+    ctype = resp.headers.get("Content-Type", "application/octet-stream")
+    final_url = resp.url or target
+
     if "text/html" in ctype.lower():
-        text = resp.text
-        base = f'<base href="{target}">'
-        idx = text.lower().find("<head")
-        if idx != -1 and text.find(">", idx) != -1:
-            end = text.find(">", idx)
-            text = text[: end + 1] + base + text[end + 1 :]
+        encoding = resp.encoding or resp.apparent_encoding or "utf-8"
+        try:
+            text = resp.content.decode(encoding, errors="replace")
+        except LookupError:
+            text = resp.content.decode("utf-8", errors="replace")
+
+        base_tag = f'<base href="{final_url}">'
+        lower = text.lower()
+        head_idx = lower.find("<head")
+        if head_idx != -1:
+            gt_idx = text.find(">", head_idx)
+            if gt_idx != -1:
+                text = text[: gt_idx + 1] + base_tag + text[gt_idx + 1 :]
+            else:
+                text = base_tag + text
         else:
-            text = base + text
+            text = base_tag + text
         body = text.encode("utf-8")
-    return Response(body, status=resp.status_code, headers={"Content-Type": ctype})
+    else:
+        body = resp.content
+
+    out_headers = {}
+    for k, v in resp.headers.items():
+        if k.lower() not in HOP_BY_HOP_HEADERS:
+            out_headers[k] = v
+    out_headers["Content-Type"] = ctype
+
+    return Response(body, status=resp.status_code, headers=out_headers)
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    host = os.getenv("FLASK_HOST", "127.0.0.1")
+    port = int(os.getenv("FLASK_PORT", "5000"))
+    debug = os.getenv("FLASK_DEBUG", "0") == "1"
+    app.run(host=host, port=port, debug=debug)
