@@ -41,7 +41,7 @@
 <body>
   <div class="brand-bar">Tools Trafik Ads</div>
   <div class="global-bar">
-    <span>Mode <strong>Flask Local</strong> • P1: ~21d (10m/2m) • P2: ~26d (15m/3m) • P3: ~31d (22m/5m)</span>
+    <span>Mode <strong>GitHub Pages (Static Direct)</strong> • P1: ~21d (10m/2m) • P2: ~26d (15m/3m) • P3: ~31d (22m/5m)</span>
     <div>
       <button type="button" class="btn-load" id="loadAllBtn">Muat Semua</button>
       <button type="button" class="btn-soft" id="pauseAllBtn">Jeda / Lanjut Semua</button>
@@ -71,7 +71,6 @@
   </div>
 
   <script>
-    const PROXY_STATUS = {{ proxy_status_json | safe }};
     const PROFILES = {
       "desktop-id": { label: "Desktop-ID", referrerPolicy: "strict-origin-when-cross-origin" },
       "mobile-sg": { label: "Mobile-SG", referrerPolicy: "no-referrer-when-downgrade" },
@@ -90,14 +89,12 @@
 
     for (const c of SCHEDULES) {
       const i = c.id;
-      const pInfo = PROXY_STATUS[String(i)] || { configured: false, label: "Direct" };
-      const modeInit = pInfo.configured ? "default" : "direct";
 
       const el = document.createElement("section");
       el.className = "panel";
       el.innerHTML = `
         <div class="panel-head">
-          <span>#${i} • ${PROFILES[c.prof].label} • Proxy: ${modeInit === "default" ? pInfo.label : "Direct"}</span>
+          <span>#${i} • ${PROFILES[c.prof].label} • Proxy: Direct (Static)</span>
           <span class="status" id="st-${i}">Menunggu URL</span>
         </div>
         <form class="toolbar" id="f-${i}">
@@ -115,15 +112,13 @@
           <button type="button" class="btn-soft" id="tab-${i}">Tab Baru</button>
         </form>
         <div class="proxy-bar">
-          <select id="pm-${i}">
-            <option value="default" ${modeInit === "default" ? "selected" : ""}>Proxy Default</option>
-            <option value="manual">Proxy Manual</option>
-            <option value="direct" ${modeInit === "direct" ? "selected" : ""}>Direct</option>
+          <select id="pm-${i}" disabled title="Proxy server-side tidak tersedia di GitHub Pages">
+            <option value="direct" selected>Direct (Static)</option>
           </select>
-          <input id="pi-${i}" class="proxy-input" type="text" placeholder="http://user:pass@ip:port atau socks5h://ip:port" ${modeInit === "manual" ? "" : "disabled"} />
+          <input id="pi-${i}" class="proxy-input" type="text" placeholder="Proxy server-side tidak aktif di GitHub Pages" disabled />
         </div>
         <div class="notice">
-          Jika smartlink/situs mengembalikan 403 atau memblokir iframe (<code>X-Frame-Options</code> / CSP), gunakan <strong>Tab Baru</strong>.
+          Di GitHub Pages, mode <code>/proxy</code> tidak aktif. Jika smartlink/situs kosong atau diblokir iframe, gunakan <strong>Tab Baru</strong>.
         </div>
         <div class="viewer-wrap">
           <div class="empty-state" id="e-${i}">Masukkan URL (contoh: ${c.exampleUrl}) lalu klik Muat untuk Halaman #${i}</div>
@@ -165,32 +160,18 @@
         const prof = PROFILES[s.pr.value] || PROFILES["desktop-id"];
         s.fr.referrerPolicy = prof.referrerPolicy;
         const cb = String(Date.now());
-        if (s.pm.value === "direct") {
-          const sep = s.url.includes("?") ? "&" : "?";
-          s.fr.src = `${s.url}${sep}_t=${cb}`;
-        } else {
-          const qs = new URLSearchParams({
-            url: s.url,
-            panel: String(i),
-            profile: s.pr.value,
-            proxy_mode: s.pm.value,
-            cb
-          });
-          if (s.pm.value === "manual" && s.pi.value.trim()) qs.set("manual_proxy", s.pi.value.trim());
-          s.fr.src = `/proxy?${qs.toString()}`;
-        }
+        const sep = s.url.includes("?") ? "&" : "?";
+        s.fr.src = `${s.url}${sep}_t=${cb}`;
         s.rem = pick();
         render(s.rnd.checked ? "Acak" : "Aktif");
       };
 
-      s.pm.addEventListener("change", () => { s.pi.disabled = s.pm.value !== "manual"; });
       s.tabBtn.addEventListener("click", () => {
         const raw = (s.u.value || s.url || "").trim();
         if (/^https?:\/\//i.test(raw)) window.open(raw, "_blank", "noopener,noreferrer");
       });
       s.f.addEventListener("submit", (ev) => {
         ev.preventDefault();
-        if (s.pm.value === "manual" && !s.pi.value.trim()) return alert(`Isi proxy manual Panel #${i}`);
         s.url = s.u.value.trim();
         s.runLeft = c.run; s.brkLeft = 0; s.onBrk = false; s.paused = false;
         s.pBtn.textContent = "Jeda";
