@@ -1,11 +1,10 @@
+﻿import json
 import os
 from urllib.parse import urlparse
 import requests
-from flask import Flask, Response, request
+from flask import Flask, Response, render_template, request
 
 app = Flask(__name__)
-
-ALLOWED_ORIGIN = os.getenv("ALLOWED_ORIGIN", "https://cikocika24.github.io").strip()
 
 PANEL_PROXIES = {
     "1": os.getenv("PROXY_PANEL_1", "").strip() or None,
@@ -45,20 +44,26 @@ def is_valid_proxy_url(raw_proxy: str) -> bool:
     return parsed.scheme in ("http", "https", "socks5", "socks5h") and bool(parsed.hostname)
 
 
-def cors(resp: Response) -> Response:
-    if ALLOWED_ORIGIN:
-        resp.headers["Access-Control-Allow-Origin"] = ALLOWED_ORIGIN
-        resp.headers["Access-Control-Allow-Methods"] = "GET, OPTIONS"
-        resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
-        resp.headers["Vary"] = "Origin"
-    return resp
+def mask_proxy(proxy_url: str | None) -> str:
+    if not proxy_url:
+        return "Direct"
+    parsed = urlparse(proxy_url)
+    host = parsed.hostname or "proxy"
+    port = f":{parsed.port}" if parsed.port else ""
+    return f"{parsed.scheme or 'http'}://{host}{port}"
 
 
-@app.route("/proxy", methods=["GET", "OPTIONS"])
+@app.route("/")
+def index():
+    proxy_status = {
+        k: {"configured": bool(v), "label": mask_proxy(v)}
+        for k, v in PANEL_PROXIES.items()
+    }
+    return render_template("index.html", proxy_status_json=json.dumps(proxy_status))
+
+
+@app.route("/proxy")
 def proxy():
-    if request.method == "OPTIONS":
-        return cors(Response("", status=204))
-
     target = request.args.get("url", "").strip()
     panel_id = request.args.get("panel", "1").strip()
     profile = request.args.get("profile", "desktop-id").strip()
@@ -68,13 +73,13 @@ def proxy():
     if panel_id not in PANEL_SESSIONS:
         panel_id = "1"
     if not is_valid_http_url(target):
-        return cors(Response("URL tidak valid.", status=400))
+        return Response("URL tidak valid.", status=400)
 
     if proxy_mode == "direct":
         proxy_url = None
     elif proxy_mode == "manual":
         if not manual_proxy or not is_valid_proxy_url(manual_proxy):
-            return cors(Response("Proxy SOCKS5/HTTP tidak valid.", status=400))
+            return Response("Proxy manual tidak valid.", status=400)
         proxy_url = manual_proxy
     else:
         proxy_url = PANEL_PROXIES.get(panel_id)
@@ -85,13 +90,13 @@ def proxy():
     try:
         resp = PANEL_SESSIONS[panel_id].get(target, timeout=15, headers=headers, proxies=proxies)
     except requests.RequestException as exc:
-        return cors(Response(f"Gagal ambil SOCKS5/target: {exc}", status=502))
+        return Response(f"Gagal ambil halaman: {exc}", status=502)
 
     ctype = resp.headers.get("Content-Type", "text/html; charset=utf-8")
     body = resp.content
     if "text/html" in ctype.lower():
-        base = f'<base href="{target}">'
         text = resp.text
+        base = f'<base href="{target}">'
         idx = text.lower().find("<head")
         if idx != -1 and text.find(">", idx) != -1:
             end = text.find(">", idx)
@@ -99,9 +104,8 @@ def proxy():
         else:
             text = base + text
         body = text.encode("utf-8")
-
-    return cors(Response(body, status=resp.status_code, headers={"Content-Type": ctype}))
+    return Response(body, status=resp.status_code, headers={"Content-Type": ctype})
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.getenv("PORT", "5000")), debug=False)
+    app.run(host="127.0.0.1", port=5000, debug=True)
