@@ -1,10 +1,12 @@
-﻿import json
+import json
 import os
 from urllib.parse import urlparse
 import requests
 from flask import Flask, Response, render_template, request
 
 app = Flask(__name__)
+
+ALLOWED_ORIGIN = os.getenv("ALLOWED_ORIGIN", "https://cikocika24.github.io").strip()
 
 PANEL_PROXIES = {
     "1": os.getenv("PROXY_PANEL_1", "").strip() or None,
@@ -53,6 +55,15 @@ def mask_proxy(proxy_url: str | None) -> str:
     return f"{parsed.scheme or 'http'}://{host}{port}"
 
 
+def attach_cors_headers(resp: Response) -> Response:
+    if ALLOWED_ORIGIN:
+        resp.headers["Access-Control-Allow-Origin"] = ALLOWED_ORIGIN
+        resp.headers["Access-Control-Allow-Methods"] = "GET, OPTIONS"
+        resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        resp.headers["Vary"] = "Origin"
+    return resp
+
+
 @app.route("/")
 def index():
     proxy_status = {
@@ -62,8 +73,11 @@ def index():
     return render_template("index.html", proxy_status_json=json.dumps(proxy_status))
 
 
-@app.route("/proxy")
+@app.route("/proxy", methods=["GET", "OPTIONS"])
 def proxy():
+    if request.method == "OPTIONS":
+        return attach_cors_headers(Response("", status=204))
+
     target = request.args.get("url", "").strip()
     panel_id = request.args.get("panel", "1").strip()
     profile = request.args.get("profile", "desktop-id").strip()
@@ -73,13 +87,13 @@ def proxy():
     if panel_id not in PANEL_SESSIONS:
         panel_id = "1"
     if not is_valid_http_url(target):
-        return Response("URL tidak valid.", status=400)
+        return attach_cors_headers(Response("URL tidak valid.", status=400))
 
     if proxy_mode == "direct":
         proxy_url = None
     elif proxy_mode == "manual":
         if not manual_proxy or not is_valid_proxy_url(manual_proxy):
-            return Response("Proxy manual tidak valid.", status=400)
+            return attach_cors_headers(Response("Proxy manual tidak valid.", status=400))
         proxy_url = manual_proxy
     else:
         proxy_url = PANEL_PROXIES.get(panel_id)
@@ -90,7 +104,7 @@ def proxy():
     try:
         resp = PANEL_SESSIONS[panel_id].get(target, timeout=15, headers=headers, proxies=proxies)
     except requests.RequestException as exc:
-        return Response(f"Gagal ambil halaman: {exc}", status=502)
+        return attach_cors_headers(Response(f"Gagal ambil halaman: {exc}", status=502))
 
     ctype = resp.headers.get("Content-Type", "text/html; charset=utf-8")
     body = resp.content
@@ -104,8 +118,11 @@ def proxy():
         else:
             text = base + text
         body = text.encode("utf-8")
-    return Response(body, status=resp.status_code, headers={"Content-Type": ctype})
+
+    resp_out = Response(body, status=resp.status_code, headers={"Content-Type": ctype})
+    return attach_cors_headers(resp_out)
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    port = int(os.getenv("PORT", "5000"))
+    app.run(host="0.0.0.0", port=port, debug=False)
