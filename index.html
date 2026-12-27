@@ -37,7 +37,7 @@
 <body>
   <div class="brand-bar">Tools Trafik Ads</div>
   <div class="global-bar">
-    <span>Mode <strong>GitHub Pages (Static)</strong> • P1: ~21d (10m/2m) • P2: ~26d (15m/3m) • P3: ~31d (22m/5m)</span>
+    <span>Mode <strong>GitHub Pages (Static HTML)</strong> • P1: ~21d (10m/2m) • P2: ~26d (15m/3m) • P3: ~31d (22m/5m)</span>
     <div>
       <button type="button" class="btn-load" id="loadAllBtn">Muat Semua</button>
       <button type="button" class="btn-soft" id="pauseAllBtn">Jeda / Lanjut Semua</button>
@@ -90,10 +90,10 @@
             <option value="public-proxy">Proxy Publik (Fallback)</option>
             <option value="manual">Proxy Manual (Label)</option>
           </select>
-          <input id="pi-${i}" class="proxy-input" type="text" placeholder="http://user:pass@ip:port (tidak dipakai di GitHub Pages)" disabled />
+          <input id="pi-${i}" class="proxy-input" type="text" placeholder="http://user:pass@ip:port (label saja di GitHub Pages)" disabled />
         </div>
         <div class="notice">
-          GitHub Pages tidak menjalankan proxy Python (<code>/proxy</code>). Mode Direct memakai iframe langsung; Proxy Publik mencoba <code>allorigins.win</code>.
+          Mode statis GitHub Pages (tanpa backend Python). Direct memakai iframe langsung; Proxy Publik mencoba <code>allorigins.win</code>.
         </div>
         <div class="viewer-wrap">
           <div class="empty-state" id="e-${i}">Masukkan URL (contoh: ${c.exampleUrl}) lalu klik Muat untuk Halaman #${i}</div>
@@ -198,11 +198,13 @@
     let allP = false;
     document.getElementById("pauseAllBtn").onclick = () => {
       allP = !allP;
-      panels.forEach((p) => { if (p.url && !p.anti) { p.paused = allP; p.pBtn.textContent = allP ? "Lanjut" : "Jeda"; renderAll(p); } });
+      panels.forEach((p) => {
+        if (!p.url || p.anti) return;
+        p.paused = allP;
+        p.pBtn.textContent = allP ? "Lanjut" : "Jeda";
+        p.st.textContent = p.paused ? `Jeda (${p.rem}d)` : `${p.rnd.checked ? "Acak" : "Aktif"} • ${p.rem}d | ${fmt(p.runLeft)}`;
+      });
     };
-    function renderAll(p) {
-      p.st.textContent = p.paused ? `Jeda (${p.rem}d)` : `${p.rnd.checked ? "Acak" : "Aktif"} • ${p.rem}d | ${fmt(p.runLeft)}`;
-    }
   </script>
 </body>
 </html>
