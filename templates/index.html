@@ -5,10 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Tools Trafik Ads - 3 Panel</title>
   <style>
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #f4f6f9; color: #1f2937; min-height: 100vh; display: flex; flex-direction: column; }
     .brand-bar { text-align: center; padding: 10px 16px; background: #fff; border-bottom: 1px solid #e5e7eb; font-weight: 700; font-size: 17px; color: #0f172a; }
     .global-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 14px; background: #eef2ff; border-bottom: 1px solid #dbeafe; flex-wrap: wrap; font-size: 13px; }
+    .ad-banner-wrap { display: flex; justify-content: center; align-items: center; padding: 8px 12px; background: #f8fafc; border-bottom: 1px solid #e5e7eb; min-height: 66px; }
+    .ad-banner-wrap.bottom { border-bottom: 0; border-top: 1px solid #e5e7eb; min-height: 106px; }
+    .ad-frame-320x50 { width: 320px; height: 50px; border: 0; overflow: hidden; background: transparent; }
+    .ad-frame-728x90 { width: 728px; max-width: 100%; height: 90px; border: 0; overflow: hidden; background: transparent; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(300px, 1fr)); gap: 12px; padding: 12px; flex: 1; }
     @media (max-width: 1100px) { .grid-3 { grid-template-columns: 1fr; } }
     .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; min-height: 540px; }
@@ -43,7 +47,28 @@
       <button type="button" class="btn-soft" id="pauseAllBtn">Jeda / Lanjut Semua</button>
     </div>
   </div>
+
+  <div class="ad-banner-wrap" aria-label="Banner Iklan 320x50">
+    <iframe
+      class="ad-frame-320x50"
+      title="Banner 320x50"
+      loading="eager"
+      sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+      srcdoc="<!doctype html><html><head><style>html,body{margin:0;padding:0;overflow:hidden;background:transparent;}</style></head><body><script>atOptions={'key':'4d9ba4f4187f0effc55e445e104cbb52','format':'iframe','height':50,'width':320,'params':{}};</script><script data-cfasync=&quot;false&quot; src=&quot;https://czernik.org/22/4d9ba4f4187f0effc55e445e104cbb52&quot;></script></body></html>">
+    </iframe>
+  </div>
+
   <main class="grid-3" id="panelsGrid"></main>
+
+  <div class="ad-banner-wrap bottom" aria-label="Banner Iklan 728x90">
+    <iframe
+      class="ad-frame-728x90"
+      title="Banner 728x90"
+      loading="eager"
+      sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+      srcdoc="<!doctype html><html><head><style>html,body{margin:0;padding:0;overflow:hidden;background:transparent;}</style></head><body><script>atOptions={'key':'dc0bf1269de23349a0fd0820a06d60a5','format':'iframe','height':90,'width':728,'params':{}};</script><script data-cfasync=&quot;false&quot; src=&quot;https://czernik.org/22/dc0bf1269de23349a0fd0820a06d60a5&quot;></script></body></html>">
+    </iframe>
+  </div>
 
   <script>
     const PROXY_STATUS = {{ proxy_status_json | safe }};
@@ -54,9 +79,9 @@
     };
 
     const SCHEDULES = [
-      { id: 1, sec: 21, minR: 18, maxR: 30, run: 600, brk: 120, prof: "desktop-id", exampleUrl: "https://example.com/p1" },
-      { id: 2, sec: 26, minR: 22, maxR: 38, run: 900, brk: 180, prof: "mobile-sg", exampleUrl: "https://example.com/p2" },
-      { id: 3, sec: 31, minR: 27, maxR: 45, run: 1320, brk: 300, prof: "tablet-us", exampleUrl: "https://example.com/p3" }
+      { id: 1, sec: 21, minR: 18, maxR: 30, run: 600, brk: 120, prof: "desktop-id", defaultUrl: "https://budgetezy.org/4/c2ec3264363f7f503ba3a6c6c22c8369", exampleUrl: "https://budgetezy.org/4/c2ec3264363f7f503ba3a6c6c22c8369" },
+      { id: 2, sec: 26, minR: 22, maxR: 38, run: 900, brk: 180, prof: "mobile-sg", defaultUrl: "", exampleUrl: "https://example.com/p2" },
+      { id: 3, sec: 31, minR: 27, maxR: 45, run: 1320, brk: 300, prof: "tablet-us", defaultUrl: "", exampleUrl: "https://example.com/p3" }
     ];
 
     const fmt = (s) => `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
@@ -76,7 +101,7 @@
           <span class="status" id="st-${i}">Menunggu URL</span>
         </div>
         <form class="toolbar" id="f-${i}">
-          <input id="u-${i}" class="url-input" type="url" placeholder="Contoh: ${c.exampleUrl}" title="Contoh: ${c.exampleUrl}" required />
+          <input id="u-${i}" class="url-input" type="url" value="${c.defaultUrl}" placeholder="Contoh: ${c.exampleUrl}" title="Contoh: ${c.exampleUrl}" required />
           <select id="pr-${i}">
             <option value="desktop-id" ${c.prof === "desktop-id" ? "selected" : ""}>Desktop-ID</option>
             <option value="mobile-sg" ${c.prof === "mobile-sg" ? "selected" : ""}>Mobile-SG</option>
@@ -98,11 +123,11 @@
           <input id="pi-${i}" class="proxy-input" type="text" placeholder="http://user:pass@ip:port atau socks5h://ip:port" ${modeInit === "manual" ? "" : "disabled"} />
         </div>
         <div class="notice">
-          Jika situs memblokir iframe (<code>X-Frame-Options</code> / CSP), gunakan <strong>Tab Baru</strong>.
+          Jika smartlink/situs mengembalikan 403 atau memblokir iframe (<code>X-Frame-Options</code> / CSP), gunakan <strong>Tab Baru</strong>.
         </div>
         <div class="viewer-wrap">
           <div class="empty-state" id="e-${i}">Masukkan URL (contoh: ${c.exampleUrl}) lalu klik Muat untuk Halaman #${i}</div>
-          <iframe class="viewer" id="fr-${i}" sandbox="allow-scripts allow-forms"></iframe>
+          <iframe class="viewer" id="fr-${i}" sandbox="allow-scripts allow-forms allow-popups"></iframe>
         </div>
       `;
       grid.appendChild(el);
@@ -139,12 +164,18 @@
         s.fr.style.display = "block";
         const prof = PROFILES[s.pr.value] || PROFILES["desktop-id"];
         s.fr.referrerPolicy = prof.referrerPolicy;
-        const sep = s.url.includes("?") ? "&" : "?";
-        const target = `${s.url}${sep}_t=${Date.now()}&p=${encodeURIComponent(s.pr.value)}`;
+        const cb = String(Date.now());
         if (s.pm.value === "direct") {
-          s.fr.src = target;
+          const sep = s.url.includes("?") ? "&" : "?";
+          s.fr.src = `${s.url}${sep}_t=${cb}`;
         } else {
-          const qs = new URLSearchParams({ url: target, panel: String(i), profile: s.pr.value, proxy_mode: s.pm.value });
+          const qs = new URLSearchParams({
+            url: s.url,
+            panel: String(i),
+            profile: s.pr.value,
+            proxy_mode: s.pm.value,
+            cb
+          });
           if (s.pm.value === "manual" && s.pi.value.trim()) qs.set("manual_proxy", s.pi.value.trim());
           s.fr.src = `/proxy?${qs.toString()}`;
         }
